@@ -1,0 +1,28 @@
+{
+  "name": "science-on-wheel",
+  "private": true,
+  "version": "3.0.0",
+  "workspaces": ["apps/api", "apps/web"],
+  "scripts": {
+    "dev:local": "concurrently \"npm --workspace apps/api run dev\" \"npm --workspace apps/web run dev\"",
+    "db:sync": "node scripts/migrate-postgres.mjs",
+    "db:test-schema": "node scripts/sqlite-test-schema.mjs",
+    "db:initial-sql": "node scripts/initial-postgres.mjs",
+    "db:transfer": "node scripts/transfer-sqlite.mjs",
+    "db:verify-offline": "node scripts/verify-db-readiness.mjs",
+    "test:features": "node scripts/test-features.mjs",
+    "dev": "npm run dev:local",
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:web": "npm --workspace apps/web run dev",
+    "build": "npm run build:api && npm run build:web",
+    "build:api": "npm --workspace apps/api run build",
+    "build:web": "npm --workspace apps/web run build",
+    "db:generate": "npm --workspace apps/api run prisma:generate",
+    "db:migrate": "node scripts/migrate-postgres.mjs",
+    "db:seed": "npm --workspace apps/api run prisma:seed",
+    "db:seed:demo": "node scripts/seed-demo.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

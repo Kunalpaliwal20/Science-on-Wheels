@@ -1,0 +1,561 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  SCHOOL
+  STUDENT
+}
+
+enum EventStatus {
+  REQUESTED
+  CONFIRMED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id              String              @id @default(cuid())
+  username        String              @unique
+  email           String              @unique
+  passwordHash    String
+  role            Role                @default(USER)
+  accountType     AccountType        @default(SCHOOL)
+  name            String
+  schoolName      String?
+  schoolId        String?
+  district        String?
+  state           String?
+  phone           String?
+  udiseCode       String?
+  schoolType      String?
+  board           String?
+  medium          String?
+  cityVillage     String?
+  pinCode         String?
+  establishedYear String?
+  address         String?
+  principalName   String?
+  principalPhone  String?
+  principalEmail  String?
+  isActive        Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  registrations   EventRegistration[]
+  feedback        Feedback[]
+  quizAttempts    QuizAttempt[]
+  gameScores      GameScore[]
+  gameAttempts    GameAttempt[]
+  activityEvents  ActivityEvent[]
+  presence        UserPresence?
+  participants    Participant[]
+  resources       LearningResource[]
+  assignments     LearningAssignment[]
+  completionRequests CompletionRequest[]
+  deliveries      MessageDelivery[]
+  school          School?             @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+}
+
+model School {
+  id            String   @id @default(cuid())
+  identityKey   String   @unique
+  udiseCode     String?  @unique
+  name          String
+  district      String?
+  state         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  users         User[]
+  events        Event[]
+  participants  Participant[]
+  feedback      Feedback[]
+  assignments   LearningAssignment[]
+}
+
+model Experiment {
+  id           String              @id @default(cuid())
+  subject      String              @default("Physics")
+  classRange   String?
+  name         String
+  topic        String
+  description  String
+  objective    String
+  procedure    String
+  materials    String
+  learningInfo String
+  safety       String?
+  durationMins Int?
+  isActive     Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  quizQuestions QuizQuestion[]
+  sessions     ExperimentSession[]
+  games        Game[]
+  programItems ProgramExperiment[]
+}
+
+model Event {
+  id                 String              @id @default(cuid())
+  title              String
+  schoolName         String
+  schoolId           String?
+  district            String?
+  state              String?
+  scheduledDate      DateTime?
+  expectedArrival    String?
+  status             EventStatus         @default(REQUESTED)
+  experimentsFinalized Boolean             @default(false)
+  learningMaterialsReady Boolean           @default(false)
+  description        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  registrations      EventRegistration[]
+  sessions            ExperimentSession[]
+  feedback            Feedback[]
+  programItems        ProgramExperiment[]
+  readinessChecks     ReadinessCheck[]
+  attendance          Attendance[]
+  classroomLogs       ClassroomLog[]
+  assignments         LearningAssignment[]
+  school             School?             @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  completionRequests CompletionRequest[]
+}
+
+model CompletionRequest {
+  id          String   @id @default(cuid())
+  eventId     String   @unique
+  requesterId String
+  evidence    String
+  status      String   @default("REQUESTED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  requester   User    @relation(fields: [requesterId], references: [id], onDelete: Restrict)
+}
+
+model EventRegistration {
+  id        String             @id @default(cuid())
+  userId    String
+  eventId   String
+  status    RegistrationStatus @default(PENDING)
+  notes     String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  @@unique([userId, eventId])
+}
+
+model ExperimentSession {
+  id              String      @id @default(cuid())
+  eventId         String
+  experimentId    String
+  participantNote String?
+  durationMins    Int?
+  effectiveness   Int?
+  createdAt       DateTime    @default(now())
+  event            Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  experiment       Experiment  @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  participants     SessionParticipant[]
+}
+
+model QuizQuestion {
+  id            String      @id @default(cuid())
+  subject       String      @default("Physics")
+  experimentId  String?
+  question      String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctOption Int
+  explanation   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  experiment    Experiment? @relation(fields: [experimentId], references: [id], onDelete: SetNull)
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  score       Int
+  total       Int
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Feedback {
+  id                 String   @id @default(cuid())
+  userId             String
+  eventId            String?
+  schoolId           String?
+  schoolName         String?
+  respondentName     String?
+  respondentRole     String   @default("STUDENT") // STUDENT | TEACHER | STAFF
+  overallRating      Int      @default(5)
+  comments           String?
+
+  // Student-specific fields
+  enjoyment          String?
+  interest           String?
+  experimentRating   Int?
+  favoriteExperiment String?
+  understanding      String?
+  conceptLearning    String?
+  newLearning        String?
+  confidenceLevel    String?
+  practicalLearning  String?
+  quizRating         Int?
+  quizRelevance      String?
+  gamesRating        Int?
+  favoriteActivity   String?
+  likedMost          String?
+  improvement        String?
+  futureTopic        String?
+  wouldRecommend     String?
+
+  // Teacher-specific fields
+  experimentOrgRating          Int?
+  classLevelAppropriate        String?
+  durationAdequate             String?
+  improvedUnderstanding        String?
+  studentParticipation         String?
+  encouragedQuestions          String?
+  increasedScienceInterest      String?
+  learningResourcesUsefulness  Int?
+  manualsUsefulness            Int?
+  worksheetsUsefulness         Int?
+  followupUsefulness           Int?
+  useInClassroom               String?
+  futureExperiments            String?
+  topicsNeedingAttention       String?
+  teacherSuggestions           String?
+  recommendVisit               String?
+
+  // Staff / Science Communicator-specific fields
+  conductedOnSchedule          String?
+  allExperimentsCompleted      String?
+  equipmentAvailable           String?
+  equipmentProblems            String?
+  conductedSafely              String?
+  delaysEncountered            String?
+  staffStudentRating           Int?
+  interactionLevel             String?
+  participatingStudentCount    Int?
+  highestEngagementActivity    String?
+  mostSuccessfulExperiment     String?
+  difficultExperiment          String?
+  allocatedDurationSufficient  String?
+  issuesEncountered            String?
+  staffImprovementSuggestions  String?
+  additionalMaterialsNeeded    String?
+  additionalSuggestions        String?
+
+  // Timestamps
+  submittedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Game {
+  id           String      @id @default(cuid())
+  title        String
+  slug         String      @unique
+  subject      String      @default("Physics")
+  experimentId String?
+  description  String
+  instructions String
+  difficulty   String      @default("Easy")
+  maxScore     Int         @default(100)
+  xpReward     Int         @default(50)
+  defaultLinkInitialized Boolean @default(false)
+  icon         String      @default("🎮")
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  experiment   Experiment? @relation(fields: [experimentId], references: [id], onDelete: SetNull)
+  scores       GameScore[]
+  attempts     GameAttempt[]
+}
+
+model GameScore {
+  id           String   @id @default(cuid())
+  userId       String
+  gameId       String
+  score        Int
+  xpEarned     Int      @default(0)
+  timeSpentSec Int      @default(0)
+  createdAt    DateTime @default(now())
+  attemptId    String?  @unique
+  attempt      GameAttempt? @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model GameAttempt {
+  id          String    @id @default(cuid())
+  userId      String
+  gameId      String
+  slug        String
+  challenge   String
+  xpReward    Int
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  submittedAt DateTime?
+  result      String?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game        Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  score       GameScore?
+  @@index([userId, createdAt])
+}
+
+model UserGamification {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  totalXp   Int      @default(0)
+  level     Int      @default(1)
+  badges    String   @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+// Only route identifiers and aggregate activity are collected, never form contents.
+model ActivityEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  sessionId String
+  kind      String
+  path      String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([createdAt, kind])
+  @@index([userId, createdAt])
+  @@index([sessionId, path, createdAt])
+}
+
+model UserPresence {
+  userId     String   @id
+  lastSeenAt DateTime @default(now())
+  path       String
+  playingAttemptId String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([lastSeenAt])
+}
+
+model AnalyticsConfig {
+  id        String   @id @default("default")
+  startedAt DateTime @default(now())
+}
+
+model ReportSnapshot {
+  id          String   @id @default(cuid())
+  month       String
+  kind        String
+  periodStart DateTime
+  periodEnd   DateTime
+  generatedAt DateTime @default(now())
+  generatedBy String?
+  autoKey     String?  @unique
+  data        Json
+  @@index([month, generatedAt])
+}
+
+// Group 2 educational records. Profiles are not new login roles.
+model Participant {
+  id          String @id @default(cuid())
+  ownerId     String
+  kind        String
+  name        String
+  schoolName  String
+  schoolId    String?
+  udiseCode   String?
+  grade       String?
+  section     String?
+  subject     String?
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  attendance  Attendance[]
+  sessions    SessionParticipant[]
+  submissions AssignmentSubmission[]
+  certificates Certificate[]
+  school      School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  @@index([ownerId, kind])
+}
+
+model ProgramExperiment {
+  id           String @id @default(cuid())
+  eventId      String
+  experimentId String
+  sequence     Int @default(1)
+  objectives   String
+  durationMins Int
+  targetGrade  String?
+  facilitator  String?
+  event        Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Restrict)
+  @@unique([eventId, experimentId])
+}
+
+model ReadinessCheck {
+  id          String @id @default(cuid())
+  eventId     String
+  category    String
+  label       String
+  completed   Boolean @default(false)
+  evidence    String?
+  reviewedBy  String?
+  updatedAt   DateTime @updatedAt
+  event       Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  @@unique([eventId, category])
+}
+
+model Attendance {
+  id            String @id @default(cuid())
+  eventId       String
+  participantId String
+  status        String
+  recordedBy    String
+  recordedAt    DateTime @default(now())
+  event         Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  @@unique([eventId, participantId])
+}
+
+model ClassroomLog {
+  id         String @id @default(cuid())
+  eventId    String
+  authorId   String
+  category   String
+  note       String
+  createdAt  DateTime @default(now())
+  event      Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+}
+
+model SessionParticipant {
+  sessionId     String
+  participantId String
+  session       ExperimentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  @@id([sessionId, participantId])
+}
+
+model LearningResource {
+  id          String @id @default(cuid())
+  authorId    String
+  title       String
+  kind        String
+  subject     String
+  grade       String?
+  url         String?
+  body        String
+  safetyLevel String @default("SUPERVISED")
+  isPublished Boolean @default(false)
+  version     Int @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  author      User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  assignments LearningAssignment[]
+}
+
+model LearningAssignment {
+  id           String @id @default(cuid())
+  createdBy    String
+  eventId      String?
+  resourceId   String?
+  title        String
+  instructions String
+  phase        String
+  dueAt        DateTime?
+  schoolName   String
+  schoolId     String?
+  maxScore     Int @default(100)
+  isPublished  Boolean @default(false)
+  createdAt    DateTime @default(now())
+  creator      User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  event        Event? @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  resource     LearningResource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  submissions  AssignmentSubmission[]
+  school       School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+}
+
+model AssignmentSubmission {
+  id            String @id @default(cuid())
+  assignmentId  String
+  participantId String
+  response      String
+  score         Int?
+  review        String?
+  reviewedBy    String?
+  submittedAt   DateTime @default(now())
+  reviewedAt    DateTime?
+  assignment    LearningAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  @@unique([assignmentId, participantId])
+}
+
+model Certificate {
+  id            String @id @default(cuid())
+  publicCode    String @unique @default(uuid())
+  participantId String
+  eventId       String
+  title         String
+  issuedBy      String
+  issuedAt      DateTime @default(now())
+  revokedAt     DateTime?
+  revocationReason String?
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  @@unique([participantId, eventId])
+}
+
+model Announcement {
+  id        String @id @default(cuid())
+  title     String
+  body      String
+  kind      String
+  createdBy String
+  createdAt DateTime @default(now())
+  deliveries MessageDelivery[]
+}
+
+model MessageDelivery {
+  id             String @id @default(cuid())
+  announcementId String
+  userId         String
+  readAt         DateTime?
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([announcementId, userId])
+}
